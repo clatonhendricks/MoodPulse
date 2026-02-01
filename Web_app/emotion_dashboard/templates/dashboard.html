@@ -1,0 +1,883 @@
+<!-- emotion_dashboard/templates/dashboard.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Emotion Analytics Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 100%);
+            --success-gradient: linear-gradient(135deg, #55efc4 0%, #81ecec 100%);
+            --danger-gradient: linear-gradient(135deg, #fd79a8 0%, #fdcb6e 100%);
+            --dark-gradient: linear-gradient(135deg, #2d3436 0%, #636e72 100%);
+            --card-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+            --hover-shadow: 0 15px 40px rgba(0, 0, 0, 0.18);
+        }
+
+        body {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+
+        .dashboard-header {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            box-shadow: var(--card-shadow);
+        }
+
+        .dashboard-title {
+            font-size: 3rem;
+            font-weight: 700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 0.5rem;
+        }
+
+        .dashboard-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 0;
+        }
+
+        .chart-container {
+            height: 400px;
+            margin-bottom: 20px;
+        }
+
+        .tall-chart {
+            height: 500px;
+        }
+
+        .summary-card {
+            background: white;
+            border: none;
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            transition: all 0.3s ease;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .summary-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--primary-gradient);
+        }
+
+        .summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--hover-shadow);
+        }
+
+        .summary-card .card-body {
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .stat-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #2d3436;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            font-size: 1rem;
+            color: #636e72;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .chart-card {
+            background: white;
+            border: none;
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 2rem;
+            transition: all 0.3s ease;
+        }
+
+        .chart-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--hover-shadow);
+        }
+
+        .chart-card .card-header {
+            background: transparent;
+            border: none;
+            padding: 1.5rem 1.5rem 0;
+        }
+
+        .chart-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #2d3436;
+            margin-bottom: 0;
+        }
+
+        .chart-subtitle {
+            font-size: 0.9rem;
+            color: #636e72;
+            margin-top: 0.25rem;
+        }
+
+        .time-selector {
+            background: white;
+            border-radius: 15px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 2rem;
+            overflow: hidden;
+        }
+
+        .time-btn {
+            border: none;
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            color: #636e72;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .time-btn.active {
+            background: var(--primary-gradient);
+            color: white;
+        }
+
+        .time-btn:hover:not(.active) {
+            background: rgba(102, 126, 234, 0.1);
+            color: #667eea;
+        }
+
+        .emotion-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 2rem;
+            height: 2rem;
+            border: 0.25rem solid rgba(0,0,0,0.1);
+            border-top: 0.25rem solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .insight-card {
+            background: linear-gradient(135deg, #fdcb6e 0%, #e17055 100%);
+            color: white;
+            border-radius: 20px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--card-shadow);
+        }
+
+        .insight-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .container-custom {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-title {
+                font-size: 2rem;
+            }
+            
+            .stat-value {
+                font-size: 2rem;
+            }
+            
+            .chart-container {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="dashboard-header">
+        <div class="container-custom">
+            <div class="text-center">
+                <h1 class="dashboard-title">
+                    <i class="bi bi-emoji-smile"></i>
+                    MoodPulse Analytics
+                </h1>
+                <p class="dashboard-subtitle">Real-time emotion tracking and analysis dashboard</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-custom">
+        <!-- Time period selector -->
+        <div class="time-selector">
+            <div class="d-flex justify-content-center">
+                <div class="btn-group" role="group">
+                    <button type="button" class="time-btn active" id="last7days">
+                        <i class="bi bi-calendar-week me-2"></i>Last 7 Days
+                    </button>
+                    <button type="button" class="time-btn" id="last30days">
+                        <i class="bi bi-calendar-month me-2"></i>Last 30 Days
+                    </button>
+                    <button type="button" class="time-btn" id="alltime">
+                        <i class="bi bi-calendar3 me-2"></i>All Time
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary metrics -->
+        <div class="row mb-4">
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card summary-card">
+                    <div class="card-body">
+                        <i class="bi bi-graph-up-arrow stat-icon"></i>
+                        <div class="stat-value" id="total-emotions">
+                            <div class="loading-spinner"></div>
+                        </div>
+                        <div class="stat-label">Total Emotions Captured</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card summary-card">
+                    <div class="card-body">
+                        <i class="bi bi-award stat-icon"></i>
+                        <div class="stat-value" id="most-frequent">
+                            <div class="loading-spinner"></div>
+                        </div>
+                        <div class="stat-label">Most Frequent Emotion</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card summary-card">
+                    <div class="card-body">
+                        <i class="bi bi-palette stat-icon"></i>
+                        <div class="stat-value" id="emotion-diversity">
+                            <div class="loading-spinner"></div>
+                        </div>
+                        <div class="stat-label">Emotion Diversity</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card summary-card">
+                    <div class="card-body">
+                        <i class="bi bi-clock stat-icon"></i>
+                        <div class="stat-value" id="avg-sessions">
+                            <div class="loading-spinner"></div>
+                        </div>
+                        <div class="stat-label">Avg Daily Sessions</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Insights Card -->
+        <div class="insight-card">
+            <div class="insight-title">
+                <i class="bi bi-lightbulb me-2"></i>Key Insights
+            </div>
+            <div id="insights-content">
+                <p class="mb-0">Loading emotional insights and patterns...</p>
+            </div>
+        </div>
+
+        <!-- Primary visualizations -->
+        <div class="row mb-4">
+            <div class="col-lg-6 mb-4">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-pie-chart me-2"></i>Emotion Distribution
+                        </div>
+                        <div class="chart-subtitle">Overall breakdown of detected emotions</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="emotion-pie-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-graph-up me-2"></i>Emotion Intensity Heatmap
+                        </div>
+                        <div class="chart-subtitle">Hour-by-hour emotion intensity patterns</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="emotion-heatmap" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Detailed analysis -->
+        <div class="row mb-4">
+            <div class="col-lg-4 mb-4">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-clock me-2"></i>Daily Patterns
+                        </div>
+                        <div class="chart-subtitle">Hourly emotion distribution</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="daily-patterns-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 mb-4">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-calendar-week me-2"></i>Weekly Patterns
+                        </div>
+                        <div class="chart-subtitle">Day-of-week emotion comparison</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="weekly-comparison-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 mb-4">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-calendar3 me-2"></i>Monthly Evolution
+                        </div>
+                        <div class="chart-subtitle">Long-term emotion trends</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="monthly-trends-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Emotion Timeline -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div class="chart-title">
+                            <i class="bi bi-activity me-2"></i>Emotion Timeline
+                        </div>
+                        <div class="chart-subtitle">Chronological emotion tracking over time</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="emotion-timeline" class="chart-container tall-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    
+    <script>
+        $(document).ready(function() {
+            // Initialize dashboard
+            initializeDashboard();
+            
+            // Time selector event handlers
+            $('.time-btn').click(function() {
+                $('.time-btn').removeClass('active');
+                $(this).addClass('active');
+                loadAllData();
+            });
+            
+            function initializeDashboard() {
+                loadAllData();
+            }
+            
+            function loadAllData() {
+                var selectedPeriod = $('.time-btn.active').attr('id');
+                var daysParam = getSelectedDays(selectedPeriod);
+                
+                loadEmotionDistribution(daysParam);
+                loadDailyPatterns(daysParam);
+                loadWeeklyTrends(daysParam);
+                loadMonthlyEvolution(daysParam);
+                loadEmotionHeatmap(daysParam);
+                loadEmotionTimeline(daysParam);
+                updateSummaryMetrics(daysParam);
+                updateInsights(daysParam);
+            }
+            
+            function getSelectedDays(periodId) {
+                switch(periodId) {
+                    case 'last7days': return 7;
+                    case 'last30days': return 30;
+                    case 'alltime': return null;
+                    default: return null;
+                }
+            }
+            
+            // Function to load emotion distribution pie chart
+            function loadEmotionDistribution(daysParam) {
+                var url = '/api/emotion_distribution';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    if (data.length === 0) {
+                        $('#emotion-pie-chart').html('<div class="text-center p-4"><i class="bi bi-exclamation-circle display-4 text-muted"></i><p class="mt-2 text-muted">No emotion data available</p></div>');
+                        return;
+                    }
+                    
+                    var labels = data.map(function(item) { return item.Emotion; });
+                    var values = data.map(function(item) { return item.Count; });
+                    
+                    var pieData = [{
+                        values: values,
+                        labels: labels,
+                        type: 'pie',
+                        hole: 0.3,
+                        textinfo: 'label+percent',
+                        textposition: 'outside',
+                        marker: {
+                            colors: getEmotionColors(labels),
+                            line: {
+                                color: '#FFFFFF',
+                                width: 2
+                            }
+                        }
+                    }];
+                    
+                    var layout = {
+                        margin: {t:20, b:20, l:20, r:20},
+                        showlegend: false,
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {
+                            family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                            size: 12,
+                            color: '#2d3436'
+                        }
+                    };
+                    
+                    Plotly.newPlot('emotion-pie-chart', pieData, layout, {responsive: true, displayModeBar: false});
+                }).fail(function() {
+                    $('#emotion-pie-chart').html('<div class="text-center p-4"><i class="bi bi-exclamation-triangle display-4 text-warning"></i><p class="mt-2 text-muted">Failed to load emotion data</p></div>');
+                });
+            }
+            
+            // Function to load daily patterns chart
+            function loadDailyPatterns(daysParam) {
+                var url = '/api/daily_patterns';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    if (data.length === 0) {
+                        $('#daily-patterns-chart').html('<div class="text-center p-4"><i class="bi bi-exclamation-circle display-4 text-muted"></i><p class="mt-2 text-muted">No daily pattern data available</p></div>');
+                        return;
+                    }
+                    
+                    var hours = [...new Set(data.map(item => item.Hour))].sort((a, b) => a - b);
+                    var emotions = [...new Set(data.map(item => item.Emotion))];
+                    var traces = [];
+                    
+                    emotions.forEach(function(emotion) {
+                        var hourData = hours.map(hour => {
+                            var match = data.find(item => item.Hour === hour && item.Emotion === emotion);
+                            return match ? match.Count : 0;
+                        });
+                        
+                        traces.push({
+                            x: hours,
+                            y: hourData,
+                            name: emotion,
+                            type: 'bar',
+                            marker: {
+                                color: getEmotionColors([emotion])[0]
+                            }
+                        });
+                    });
+                    
+                    var layout = {
+                        barmode: 'stack',
+                        xaxis: {
+                            title: 'Hour of Day',
+                            tickmode: 'linear',
+                            tick0: 0,
+                            dtick: 2
+                        },
+                        yaxis: {title: 'Count'},
+                        margin: {t:20, b:50, l:50, r:20},
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {
+                            family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                            size: 11,
+                            color: '#2d3436'
+                        },
+                        legend: {
+                            orientation: 'h',
+                            y: -0.2
+                        }
+                    };
+                    
+                    Plotly.newPlot('daily-patterns-chart', traces, layout, {responsive: true, displayModeBar: false});
+                }).fail(function() {
+                    $('#daily-patterns-chart').html('<div class="text-center p-4"><i class="bi bi-exclamation-triangle display-4 text-warning"></i><p class="mt-2 text-muted">Failed to load daily patterns</p></div>');
+                });
+            }
+            
+            // Function to load weekly trends chart
+            function loadWeeklyTrends(daysParam) {
+                var url = '/api/weekly_trends';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    var weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+                    var emotions = [...new Set(data.map(item => item.Emotion))];
+                    var traces = [];
+                    
+                    emotions.forEach(function(emotion) {
+                        var dayData = weekdays.map(day => {
+                            var match = data.find(item => item.Weekday === day && item.Emotion === emotion);
+                            return match ? match.Count : 0;
+                        });
+                        
+                        traces.push({
+                            x: weekdays,
+                            y: dayData,
+                            name: emotion,
+                            type: 'bar'
+                        });
+                    });
+                    
+                    var layout = {
+                        barmode: 'stack',
+                        xaxis: {title: 'Day of Week'},
+                        yaxis: {title: 'Count'},
+                        margin: {t:10}
+                    };
+                    
+                    Plotly.newPlot('weekly-comparison-chart', traces, layout);
+                });
+            }
+            
+            // Function to load monthly evolution chart
+            function loadMonthlyEvolution(daysParam) {
+                var url = '/api/monthly_evolution';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    var months = [...new Set(data.map(item => item.Month))].sort((a, b) => a - b);
+                    var emotions = [...new Set(data.map(item => item.Emotion))];
+                    var traces = [];
+                    
+                    emotions.forEach(function(emotion) {
+                        var monthData = months.map(month => {
+                            var match = data.find(item => item.Month === month && item.Emotion === emotion);
+                            return match ? match.Count : 0;
+                        });
+                        
+                        traces.push({
+                            x: months.map(m => getMonthName(m)),
+                            y: monthData,
+                            name: emotion,
+                            type: 'scatter',
+                            mode: 'lines+markers'
+                        });
+                    });
+                    
+                    var layout = {
+                        xaxis: {title: 'Month'},
+                        yaxis: {title: 'Count'},
+                        margin: {t:10}
+                    };
+                    
+                    Plotly.newPlot('monthly-trends-chart', traces, layout);
+                });
+            }
+            
+            // Function to load emotion heatmap
+            function loadEmotionHeatmap(daysParam) {
+                var url = '/api/daily_patterns';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    if (data.length === 0) {
+                        $('#emotion-heatmap').html('<div class="text-center p-4"><i class="bi bi-exclamation-circle display-4 text-muted"></i><p class="mt-2 text-muted">No heatmap data available</p></div>');
+                        return;
+                    }
+                    
+                    var emotions = [...new Set(data.map(item => item.Emotion))];
+                    var hours = Array.from({length: 24}, (_, i) => i);
+                    var zData = [];
+                    
+                    emotions.forEach(function(emotion) {
+                        var emotionRow = hours.map(hour => {
+                            var match = data.find(item => item.Hour === hour && item.Emotion === emotion);
+                            return match ? match.Count : 0;
+                        });
+                        zData.push(emotionRow);
+                    });
+                    
+                    var heatmapData = [{
+                        z: zData,
+                        x: hours,
+                        y: emotions,
+                        type: 'heatmap',
+                        colorscale: [
+                            [0, '#f8f9fa'],
+                            [0.25, '#74b9ff'],
+                            [0.5, '#0984e3'],
+                            [0.75, '#667eea'],
+                            [1, '#764ba2']
+                        ],
+                        hoverongaps: false
+                    }];
+                    
+                    var layout = {
+                        xaxis: {title: 'Hour of Day'},
+                        yaxis: {title: 'Emotion'},
+                        margin: {t:20, b:50, l:100, r:20},
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {
+                            family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                            size: 11,
+                            color: '#2d3436'
+                        }
+                    };
+                    
+                    Plotly.newPlot('emotion-heatmap', heatmapData, layout, {responsive: true, displayModeBar: false});
+                }).fail(function() {
+                    $('#emotion-heatmap').html('<div class="text-center p-4"><i class="bi bi-exclamation-triangle display-4 text-warning"></i><p class="mt-2 text-muted">Failed to load heatmap</p></div>');
+                });
+            }
+            
+            // Function to load emotion timeline
+            function loadEmotionTimeline(daysParam) {
+                var distUrl = '/api/emotion_distribution';
+                var dailyUrl = '/api/daily_patterns';
+                if (daysParam !== null) {
+                    distUrl += '?days=' + daysParam;
+                    dailyUrl += '?days=' + daysParam;
+                }
+                Promise.all([
+                    $.getJSON(distUrl),
+                    $.getJSON(dailyUrl)
+                ]).then(function([distData, dailyData]) {
+                    if (distData.length === 0) {
+                        $('#emotion-timeline').html('<div class="text-center p-4"><i class="bi bi-exclamation-circle display-4 text-muted"></i><p class="mt-2 text-muted">No timeline data available</p></div>');
+                        return;
+                    }
+                    
+                    var emotions = [...new Set(dailyData.map(item => item.Emotion))];
+                    var hours = [...new Set(dailyData.map(item => item.Hour))].sort((a, b) => a - b);
+                    var traces = [];
+                    
+                    emotions.forEach(function(emotion) {
+                        var hourData = hours.map(hour => {
+                            var match = dailyData.find(item => item.Hour === hour && item.Emotion === emotion);
+                            return match ? match.Count : 0;
+                        });
+                        
+                        traces.push({
+                            x: hours,
+                            y: hourData,
+                            name: emotion,
+                            type: 'scatter',
+                            mode: 'lines+markers',
+                            line: {
+                                width: 3,
+                                color: getEmotionColors([emotion])[0]
+                            },
+                            marker: {
+                                size: 8,
+                                color: getEmotionColors([emotion])[0]
+                            }
+                        });
+                    });
+                    
+                    var layout = {
+                        xaxis: {
+                            title: 'Hour of Day',
+                            tickmode: 'linear',
+                            tick0: 0,
+                            dtick: 2
+                        },
+                        yaxis: {title: 'Emotion Count'},
+                        margin: {t:30, b:60, l:60, r:30},
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {
+                            family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                            size: 12,
+                            color: '#2d3436'
+                        },
+                        legend: {
+                            orientation: 'h',
+                            y: -0.15
+                        },
+                        hovermode: 'x unified'
+                    };
+                    
+                    Plotly.newPlot('emotion-timeline', traces, layout, {responsive: true, displayModeBar: false});
+                }).catch(function() {
+                    $('#emotion-timeline').html('<div class="text-center p-4"><i class="bi bi-exclamation-triangle display-4 text-warning"></i><p class="mt-2 text-muted">Failed to load timeline</p></div>');
+                });
+            }
+            
+            // Function to update summary metrics
+            function updateSummaryMetrics(daysParam) {
+                var url = '/api/emotion_distribution';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    if (data.length === 0) {
+                        $('#total-emotions').html('<span class="text-muted">No data</span>');
+                        $('#most-frequent').html('<span class="text-muted">No data</span>');
+                        $('#emotion-diversity').html('<span class="text-muted">No data</span>');
+                        $('#avg-sessions').html('<span class="text-muted">No data</span>');
+                        return;
+                    }
+                    
+                    var totalEmotions = data.reduce((sum, item) => sum + item.Count, 0);
+                    var mostFrequent = data.reduce((prev, current) => 
+                        (prev.Count > current.Count) ? prev : current, {Emotion: '', Count: 0});
+                    var emotionDiversity = data.length;
+                    
+                    // Calculate average daily sessions (rough estimate)
+                    var avgSessions = Math.round(totalEmotions / 7); // Assuming 7 days of data
+                    
+                    // Animate the numbers
+                    animateNumber('#total-emotions', totalEmotions);
+                    $('#most-frequent').html(`<span class="emotion-badge" style="background-color: ${getEmotionColors([mostFrequent.Emotion])[0]}20; color: ${getEmotionColors([mostFrequent.Emotion])[0]}">${mostFrequent.Emotion}</span>`);
+                    animateNumber('#emotion-diversity', emotionDiversity);
+                    animateNumber('#avg-sessions', avgSessions);
+                }).fail(function() {
+                    $('.stat-value').html('<span class="text-danger">Error</span>');
+                });
+            }
+            
+            // Function to update insights
+            function updateInsights(daysParam) {
+                var url = '/api/emotion_distribution';
+                if (daysParam !== null) {
+                    url += '?days=' + daysParam;
+                }
+                $.getJSON(url, function(data) {
+                    if (data.length === 0) {
+                        $('#insights-content').html('<p class="mb-0">No data available for insights generation.</p>');
+                        return;
+                    }
+                    
+                    var totalEmotions = data.reduce((sum, item) => sum + item.Count, 0);
+                    var mostFrequent = data.reduce((prev, current) => 
+                        (prev.Count > current.Count) ? prev : current);
+                    var leastFrequent = data.reduce((prev, current) => 
+                        (prev.Count < current.Count) ? prev : current);
+                    
+                    var insights = [
+                        `<strong>${mostFrequent.Emotion}</strong> is your most frequent emotion, detected <strong>${mostFrequent.Count}</strong> times (${Math.round((mostFrequent.Count/totalEmotions)*100)}% of all captures).`,
+                        `You've shown <strong>${data.length}</strong> different emotional states, indicating ${data.length > 5 ? 'high' : 'moderate'} emotional diversity.`,
+                        `Total of <strong>${totalEmotions}</strong> emotions captured across all monitoring sessions.`
+                    ];
+                    
+                    if (data.length > 1) {
+                        insights.push(`<strong>${leastFrequent.Emotion}</strong> appears least frequently with only <strong>${leastFrequent.Count}</strong> occurrences.`);
+                    }
+                    
+                    $('#insights-content').html(insights.map(insight => `<p class="mb-2">• ${insight}</p>`).join(''));
+                }).fail(function() {
+                    $('#insights-content').html('<p class="mb-0 text-warning">Unable to generate insights at this time.</p>');
+                });
+            }
+            
+            // Helper function to animate numbers
+            function animateNumber(selector, endValue) {
+                $({countNum: 0}).animate({countNum: endValue}, {
+                    duration: 1500,
+                    easing: 'swing',
+                    step: function() {
+                        $(selector).text(Math.floor(this.countNum));
+                    },
+                    complete: function() {
+                        $(selector).text(endValue);
+                    }
+                });
+            }
+            
+            // Helper function to get month name
+            function getMonthName(monthNumber) {
+                const monthNames = ["January", "February", "March", "April", "May", "June",
+                                    "July", "August", "September", "October", "November", "December"];
+                return monthNames[monthNumber - 1];
+            }
+            
+            // Helper function to get emotion colors
+            function getEmotionColors(emotions) {
+                const colorMap = {
+                    'Happy': '#4CAF50',
+                    'Sad': '#2196F3', 
+                    'Angry': '#F44336',
+                    'Excited': '#FF9800',
+                    'Neutral': '#9E9E9E',
+                    'Nervous': '#9C27B0',
+                    'Worried': '#607D8B',
+                    'Fear': '#795548',
+                    'Depressed': '#3F51B5',
+                    'Uninterested': '#CDDC39',
+                    'Surprised': '#E91E63',
+                    'Disgust': '#795548',
+                    'Calm': '#00BCD4',
+                    'Confused': '#FF5722'
+                };
+                
+                return emotions.map(emotion => colorMap[emotion] || '#667eea');
+            }
+        });
+    </script>
+</body>
+</html>
