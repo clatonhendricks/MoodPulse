@@ -173,18 +173,28 @@ class CameraEmotionLogger:
         # Position window in bottom right corner
         screen_width = popup.winfo_screenwidth()
         screen_height = popup.winfo_screenheight()
-        popup.geometry(f"300x150+{screen_width-320}+{screen_height-200}")
+        popup.geometry(f"300x400+{screen_width-320}+{screen_height-450}")
         
         # Ensure popup comes to front
         popup.lift()
         popup.focus_force()
+        
+        # Show captured face preview
+        if self.current_image is not None:
+            preview = cv2.cvtColor(self.current_image, cv2.COLOR_BGR2RGB)
+            preview = Image.fromarray(preview)
+            preview.thumbnail((250, 250), Image.LANCZOS)
+            photo = ImageTk.PhotoImage(preview)
+            preview_label = tk.Label(popup, image=photo)
+            preview_label.image = photo
+            preview_label.pack(pady=(10, 5))
         
         # Emotion dropdown
         emotions = ['Neutral', 'Stressed','Happy', 'Sad', 'Angry', 'Depressed', 'Fear', 'Disgust', 'Excited', 'Nervous', 'Surprised','Worried']
         emotion_var = tk.StringVar(popup)
         emotion_dropdown = ttk.Combobox(popup, textvariable=emotion_var, values=emotions)
         emotion_dropdown.set("Select Emotion")
-        emotion_dropdown.pack(pady=20)
+        emotion_dropdown.pack(pady=10)
         
         def save():
             if emotion_var.get() != "Select Emotion":
